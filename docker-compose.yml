@@ -1,0 +1,32 @@
+services:
+  web:
+    image: php:8.2-apache
+    ports:
+      - "8080:80"
+    volumes:
+      - ./public_html:/var/www/html
+      - ./onlinelambo-secrets.php:/var/www/onlinelambo-secrets.php:ro
+    environment:
+      ONLINELAMBO_DEBUG: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      bash -c "docker-php-ext-install pdo pdo_mysql
+      && a2enmod rewrite headers
+      && apache2-foreground"
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: onlinelambo
+      MYSQL_USER: onlinelambo
+      MYSQL_PASSWORD: onlinelambo_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    volumes:
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uonlinelambo", "-ponlinelambo_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

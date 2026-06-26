@@ -1,0 +1,25 @@
+# Secrets — never commit real credentials
+onlinelambo-secrets.php
+onlinelambo-secrets.production.php
+private/
+
+# Logs and temp files
+*.log
+*.zip
+*.tar.gz
+
+# Uploads (user-generated content, can be large)
+public_html/uploads/*
+!public_html/uploads/.htaccess
+
+# Claude Code session files
+.claude/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# PHP cache
+*.cache

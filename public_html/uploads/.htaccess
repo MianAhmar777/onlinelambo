@@ -1,0 +1,31 @@
+# ============================================================
+# OnlineLambo — uploads/.htaccess
+# Place in: public_html/uploads/.htaccess
+# Purpose: never allow uploaded files to run as code.
+# ============================================================
+
+# No directory listing
+Options -Indexes
+
+# Kill ALL script execution in this folder and below
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phps|pht|phar|cgi|pl|py|asp|aspx|jsp|sh|exe)$">
+    Require all denied
+</FilesMatch>
+
+# Belt-and-suspenders: disable the PHP handler entirely here
+<IfModule mod_php.c>
+    php_admin_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_admin_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_admin_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+
+# Only allow real image types to be served from here
+<FilesMatch "\.(jpe?g|png|gif|webp|svg|ico)$">
+    Require all granted
+</FilesMatch>

@@ -1,0 +1,53 @@
+# ============================================================
+# OnlineLambo — Root .htaccess  (Apache 2.4+)
+# Place in: public_html/.htaccess
+# ============================================================
+
+# ----- 1. Use index.php as the default document -----
+DirectoryIndex index.php index.html
+
+# ----- 4. Block access to sensitive file TYPES by extension -----
+# Covers: .sql .zip .log .ini .bak .env .sh .json .lock .yml .yaml
+#         .md .txt(README) .git artifacts, editor backups, etc.
+<FilesMatch "\.(sql|zip|log|ini|bak|env|sh|json|lock|yml|yaml|tar|gz|7z|rar|swp|swo|dist|old|orig|save|conf|cnf)$">
+    Require all denied
+</FilesMatch>
+
+# ----- 5. Block access to specific sensitive FILES by name -----
+<FilesMatch "^(config\.php|auto-setup\.php|database\.sql|auto-cron\.php|auto-email\.php|\.env.*|composer\.(json|lock)|package(-lock)?\.json|README\.txt|README\.md)$">
+    Require all denied
+</FilesMatch>
+
+# ----- 6. Block all dotfiles (.git, .htpasswd, .DS_Store, etc.) -----
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+# ...but allow this .htaccess and ACME challenges to function normally
+<FilesMatch "^\.well-known">
+    Require all granted
+</FilesMatch>
+
+# ----- 7. Custom error pages (optional, falls back gracefully) -----
+ErrorDocument 403 "Access Denied"
+ErrorDocument 404 "Not Found"
+
+# ----- 9. Security response headers -----
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-XSS-Protection "1; mode=block"
+    # Remove server/PHP version disclosure
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+</IfModule>
+
+# ----- 10. Disable PHP execution where it isn't needed -----
+# (defense-in-depth; the uploads/ folder also has its own .htaccess)
+
+# ----- 11. Force HTTPS (uncomment once SSL is confirmed working) -----
+# <IfModule mod_rewrite.c>
+#     RewriteEngine On
+#     RewriteCond %{HTTPS} off
+#     RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+# </IfModule>

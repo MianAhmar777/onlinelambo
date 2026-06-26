@@ -1,0 +1,17 @@
+services:
+  db:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: onlinelambo
+      MYSQL_USER: onlinelambo
+      MYSQL_PASSWORD: onlinelambo_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    volumes:
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
