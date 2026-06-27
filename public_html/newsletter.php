@@ -8,6 +8,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (!csrf_verify($_POST['csrf_token'] ?? '')) {
+    echo json_encode(['success' => false, 'message' => 'Security error.']);
+    exit;
+}
+
 $email = sanitize($_POST['email'] ?? '');
 
 if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {

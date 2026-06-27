@@ -12,7 +12,7 @@ function ageVerify(){
   localStorage.setItem('age_verified','1');
   const gate = document.getElementById('age-gate');
   if(gate){ gate.style.opacity='0'; setTimeout(()=>gate.style.display='none',300); }
-  fetch('/age-verify.php',{method:'POST'});
+  fetch('/age-verify.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`verified=1&csrf_token=${getCsrf()}`});
 }
 
 /* ── Toast Notifications ── */

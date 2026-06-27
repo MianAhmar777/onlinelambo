@@ -131,7 +131,7 @@ include 'includes/header.php';
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Email Address *</label>
-                <input type="email" name="email" class="form-control" value="<?= e($_POST['email'] ?? (isLoggedIn() ? '' : '')) ?>" required>
+                <input type="email" name="email" class="form-control" value="<?= e($_POST['email'] ?? (isLoggedIn() ? $_SESSION['user_email'] : '')) ?>" required>
               </div>
               <div class="form-group">
                 <label class="form-label">Phone</label>
