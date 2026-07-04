@@ -142,6 +142,17 @@ CREATE TABLE IF NOT EXISTS `product_subcategories` (
     FOREIGN KEY (subcategory_id) REFERENCES categories(id) ON DELETE CASCADE
 );
 
+-- ---------- wishlist (new: a logged-in customer's saved products) ----------
+CREATE TABLE IF NOT EXISTS `wishlist` (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    product_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_user_product (user_id, product_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
 -- ============================================================
 -- DONE. Run schema-verify.sql next to confirm.
 -- ============================================================

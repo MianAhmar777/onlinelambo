@@ -30,6 +30,10 @@ WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='admins'
 SELECT COUNT(*) AS product_subcategories_table_ok FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='product_subcategories';  -- expect 1
 
+-- wishlist: expect 1 (table must exist for the wishlist heart-icon feature)
+SELECT COUNT(*) AS wishlist_table_ok FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='wishlist';  -- expect 1
+
 -- categories: expect 3 (sort_order, icon, is_active)
 SELECT COUNT(*) AS categories_ok FROM INFORMATION_SCHEMA.COLUMNS
 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='categories'

@@ -12,6 +12,7 @@ $comparePrice = isset($p['price']) && $p['sale_price'] ? (float)$p['price'] : nu
 $is_sale = $comparePrice && $comparePrice > $price;
 $imgUrl = productImageUrl($p['image'] ?? '', $slug);
 $productSlug = $p['slug'] ?? '';
+$isWishlisted = isInWishlist((int)$p['id']);
 ?>
 <div class="product-card" onclick="window.location='/product.php?slug=<?= urlencode($productSlug) ?>'">
   <div class="product-card-img">
@@ -21,7 +22,7 @@ $productSlug = $p['slug'] ?? '';
     <?php elseif ($is_sale): ?>
       <div style="position:absolute;top:10px;left:10px"><span class="badge badge-red">Sale</span></div>
     <?php endif; ?>
-    <button class="product-wl-btn" onclick="event.stopPropagation();toggleWishlist(this,<?= (int)$p['id'] ?>)" aria-label="Wishlist">
+    <button class="product-wl-btn<?= $isWishlisted ? ' active' : '' ?>" onclick="event.stopPropagation();toggleWishlist(this,<?= (int)$p['id'] ?>)" aria-label="Wishlist">
       <i class="ti ti-heart"></i>
     </button>
   </div>

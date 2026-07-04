@@ -595,3 +595,50 @@ function addToCart(int $productId, int $qty = 1): bool
 
     return true;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Wishlist Functions
+|--------------------------------------------------------------------------
+| Persisted per logged-in user (unlike the cart, which is session-only), so
+| a saved product survives across devices/sessions until removed.
+*/
+
+/** IDs of every product the given user has wishlisted — used to render the heart icon's initial state. */
+function getWishlistProductIds(int $userId): array
+{
+    $rows = DB::fetchAll("SELECT product_id FROM wishlist WHERE user_id = ?", [$userId]);
+    return array_map(fn($r) => (int)$r['product_id'], $rows);
+}
+
+/**
+ * Whether a product is on the current visitor's wishlist. Statically caches
+ * the full ID list on first call so rendering many product cards on one
+ * page (shop grid, related products, etc.) costs a single query, not one
+ * per card.
+ */
+function isInWishlist(int $productId): bool
+{
+    static $ids = null;
+    if ($ids === null) {
+        $ids = isLoggedIn() ? getWishlistProductIds((int)$_SESSION['user_id']) : [];
+    }
+    return in_array($productId, $ids, true);
+}
+
+function getWishlistCount(int $userId): int
+{
+    return (int)DB::fetch("SELECT COUNT(*) AS c FROM wishlist WHERE user_id = ?", [$userId])['c'];
+}
+
+/** Adds/removes a product from a user's wishlist. Returns the resulting active state (true = now saved). */
+function toggleWishlist(int $userId, int $productId): bool
+{
+    $exists = DB::fetch("SELECT id FROM wishlist WHERE user_id = ? AND product_id = ?", [$userId, $productId]);
+    if ($exists) {
+        DB::query("DELETE FROM wishlist WHERE id = ?", [$exists['id']]);
+        return false;
+    }
+    DB::query("INSERT INTO wishlist (user_id, product_id) VALUES (?, ?)", [$userId, $productId]);
+    return true;
+}
