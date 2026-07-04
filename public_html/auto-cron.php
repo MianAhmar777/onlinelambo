@@ -10,24 +10,27 @@
  * - Generate daily sales report
  * - Cancel old pending orders
  */
+require_once __DIR__.'/includes/config.php';
+require_once __DIR__.'/auto-email.php';
+
 if(php_sapi_name() !== 'cli'){
-    // Web access — check key
-    if(($_GET['key'] ?? '') !== 'onlinelambo2025'){
+    // Web access — check key. Define CRON_KEY in onlinelambo-secrets.php to
+    // override this default; hash_equals() keeps the comparison timing-safe.
+    $cronKey = defined('CRON_KEY') ? CRON_KEY : 'onlinelambo2025';
+    if(!hash_equals($cronKey, (string)($_GET['key'] ?? ''))){
         http_response_code(403); die('Forbidden');
     }
 }
-require_once __DIR__.'/includes/config.php';
-require_once __DIR__.'/auto-email.php';
 
 $log = [];
 $db  = DB::getInstance();
 $now = date('Y-m-d H:i:s');
 
 // ── 1. Low stock alert (stock < 5) ──────────────────────────────────────
-$low = $db->query("SELECT name, stock_quantity FROM products WHERE stock_quantity > 0 AND stock_quantity <= 5 AND is_active=1")->fetchAll();
+$low = $db->query("SELECT name, stock_qty FROM products WHERE stock_qty > 0 AND stock_qty <= 5 AND is_active=1")->fetchAll();
 if($low){
     $admin_email = getSetting('contact_email') ?: 'admin@onlinelambo.com';
-    $rows = implode('', array_map(fn($p)=>"<tr><td style='padding:7px 12px;border-bottom:1px solid #1a1a1a;color:#ddd'>{$p['name']}</td><td style='padding:7px 12px;border-bottom:1px solid #1a1a1a;color:#f97316;font-weight:700'>{$p['stock_quantity']} left</td></tr>", $low));
+    $rows = implode('', array_map(fn($p)=>"<tr><td style='padding:7px 12px;border-bottom:1px solid #1a1a1a;color:#ddd'>{$p['name']}</td><td style='padding:7px 12px;border-bottom:1px solid #1a1a1a;color:#f97316;font-weight:700'>{$p['stock_qty']} left</td></tr>", $low));
     $html = "<html><body style='background:#0A0A0A;font-family:Arial,sans-serif'>
       <div style='max-width:500px;margin:0 auto;background:#111;border-radius:14px;overflow:hidden;border:1px solid #1a1a1a'>
         <div style='background:#1a0800;padding:18px;text-align:center'>
@@ -55,7 +58,7 @@ foreach($old as $o){
 }
 
 // ── 3. Deactivate maxed coupons ──────────────────────────────────────────
-$db->query("UPDATE coupons SET is_active=0 WHERE max_uses > 0 AND uses_count >= max_uses AND is_active=1");
+$db->query("UPDATE coupons SET is_active=0 WHERE max_uses > 0 AND used_count >= max_uses AND is_active=1");
 $db->query("UPDATE coupons SET is_active=0 WHERE expires_at IS NOT NULL AND expires_at < NOW() AND is_active=1");
 $log[] = "Checked coupon statuses";
 

@@ -38,11 +38,10 @@
       </div>
 
       <div>
-        <div class="footer-col-title">Categories</div>
-        <a href="/shop.php?cat=vapes" class="footer-link"><i class="ti ti-smoke"></i> Vapes</a>
-        <a href="/shop.php?cat=electronics" class="footer-link"><i class="ti ti-device-mobile"></i> Electronics</a>
-        <a href="/shop.php?cat=fashion" class="footer-link"><i class="ti ti-shirt"></i> Fashion</a>
-        <a href="/shop.php?cat=books" class="footer-link"><i class="ti ti-book"></i> Books</a>
+        <div class="footer-col-title">Shop By Type</div>
+        <?php foreach (getTopLevelCategories() as $_fc): ?>
+          <a href="/shop.php?cat=<?= urlencode($_fc['slug']) ?>" class="footer-link"><?= e($_fc['name']) ?></a>
+        <?php endforeach; ?>
         <a href="/shop.php?featured=1" class="footer-link"><i class="ti ti-star"></i> Featured</a>
       </div>
     </div>

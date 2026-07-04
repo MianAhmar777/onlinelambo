@@ -148,6 +148,12 @@ class OnlineLamboMailer {
         $from_name  = getSetting('site_name') ?: 'OnlineLambo';
         $from_email = getSetting('contact_email') ?: 'noreply@onlinelambo.com';
 
+        // Strip CR/LF so a stray newline in a name/email can't inject extra mail headers.
+        $to_name    = str_replace(["\r", "\n"], '', $to_name);
+        $to         = str_replace(["\r", "\n"], '', $to);
+        $from_name  = str_replace(["\r", "\n"], '', $from_name);
+        $from_email = str_replace(["\r", "\n"], '', $from_email);
+
         $headers = implode("\r\n", [
             'MIME-Version: 1.0',
             'Content-Type: text/html; charset=UTF-8',
