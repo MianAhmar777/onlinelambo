@@ -1,8 +1,11 @@
 CREATE DATABASE IF NOT EXISTS onlinelambo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE onlinelambo;
+SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS categories (
     id INT AUTO_INCREMENT PRIMARY KEY,
+    parent_id INT NULL DEFAULT NULL,
+    level TINYINT NOT NULL DEFAULT 0,
     name VARCHAR(100) NOT NULL,
     slug VARCHAR(100) NOT NULL UNIQUE,
     description TEXT NULL,
@@ -10,7 +13,8 @@ CREATE TABLE IF NOT EXISTS categories (
     icon VARCHAR(100) DEFAULT '🛒',
     sort_order INT DEFAULT 0,
     is_active TINYINT(1) DEFAULT 1,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS products (
@@ -40,6 +44,20 @@ CREATE TABLE IF NOT EXISTS products (
     FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
+-- A product's single primary category is still `products.category_id` above.
+-- This table lets a product ALSO be tagged under any number of sub-categories
+-- (categories with parent_id set) so it can appear under multiple sub-category
+-- filters at once, e.g. a vape juice tagged under both "Fruity" and "Menthol".
+CREATE TABLE IF NOT EXISTS product_subcategories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    subcategory_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_product_subcategory (product_id, subcategory_id),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (subcategory_id) REFERENCES categories(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     first_name VARCHAR(100) NOT NULL DEFAULT '',
@@ -49,6 +67,7 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(255) NOT NULL,
     reset_token VARCHAR(64) NULL,
     reset_expires DATETIME NULL,
+    age_verified TINYINT(1) DEFAULT 0,
     is_active TINYINT(1) DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -59,6 +78,8 @@ CREATE TABLE IF NOT EXISTS admins (
     email VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     role ENUM('superadmin','admin','manager') DEFAULT 'admin',
+    reset_token VARCHAR(64) NULL,
+    reset_expires DATETIME NULL,
     is_active TINYINT(1) DEFAULT 1,
     last_login TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -140,19 +161,28 @@ CREATE TABLE IF NOT EXISTS newsletter (
     subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO categories (name, slug, description, icon, sort_order) VALUES
-('Vapes', 'vapes', 'Premium vape devices', '💨', 1),
-('Gummies', 'gummies', 'THC gummies', '🍬', 2),
-('Kratom', 'kratom', 'Kratom products', '🌿', 3);
+-- Top-level menu types (parent_id = NULL)
+INSERT INTO categories (parent_id, name, slug, description, icon, sort_order) VALUES
+(NULL, 'Vapes',      'vapes',      'Premium vape devices and disposables',        '💨', 1),
+(NULL, 'Hydrotaz',   'hydrotaz',   'Hydrotaz products',                           '💧', 2),
+(NULL, 'Chocolates', 'chocolates', 'Infused chocolates and edibles',              '🍫', 3),
+(NULL, 'Kratom',     'kratom',     'Premium kratom powders, capsules and extracts','🌿', 4),
+(NULL, 'Juices',     'juices',     'E-liquids and vape juices',                   '🧃', 5),
+(NULL, 'Prerolls',   'prerolls',   'Pre-rolled products',                         '🚬', 6),
+(NULL, 'Gummies',    'gummies',    'Delta gummies and edibles',                   '🍬', 7),
+(NULL, 'Flower',     'flower',     'Premium flower products',                     '🌸', 8),
+(NULL, 'Hardware',   'hardware',   'Vape hardware, mods and accessories',         '🔧', 9),
+(NULL, 'Glasses',    'glasses',    'Smoking glasses and accessories',             '🥃', 10),
+(NULL, 'Novelties',  'novelties',  'Novelty items and accessories',               '✨', 11);
 
 INSERT INTO products (category_id, name, slug, description, short_description, price, sale_price, stock_qty, is_featured, is_active, brand, image) VALUES
-(1, 'Lambo Vape Pro', 'lambo-vape-pro', 'Premium rechargeable vape device with smooth draw and long battery life.', 'Top-shelf vape device', 29.99, 24.99, 50, 1, 1, 'Lambo', 'https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?w=600&h=600&fit=crop'),
-(2, 'Delta Gummies 10pk', 'delta-gummies-10pk', 'Fruit-flavored premium gummies. Lab tested for quality.', '10 count pack', 19.99, NULL, 100, 1, 1, 'Lambo', 'https://images.unsplash.com/photo-1582058094225-26032a5d3850?w=600&h=600&fit=crop'),
-(3, 'Green Kratom Powder', 'green-kratom-powder', 'Premium green vein kratom powder sourced for purity.', '100g bag', 34.99, 29.99, 30, 0, 1, 'Lambo', 'https://images.unsplash.com/photo-1615485925510-7e6b4e4e2f2e?w=600&h=600&fit=crop');
+((SELECT id FROM categories WHERE slug='vapes'   LIMIT 1), 'Lambo Vape Pro',      'lambo-vape-pro',      'Premium rechargeable vape device with smooth draw and long battery life.', 'Top-shelf vape device', 29.99, 24.99, 50,  1, 1, 'Lambo', 'https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?w=600&h=600&fit=crop'),
+((SELECT id FROM categories WHERE slug='gummies' LIMIT 1), 'Delta Gummies 10pk',  'delta-gummies-10pk',  'Fruit-flavored premium gummies. Lab tested for quality.',                 '10 count pack',         19.99, NULL,  100, 1, 1, 'Lambo', 'https://images.unsplash.com/photo-1582058094225-26032a5d3850?w=600&h=600&fit=crop'),
+((SELECT id FROM categories WHERE slug='kratom'  LIMIT 1), 'Green Kratom Powder', 'green-kratom-powder', 'Premium green vein kratom powder sourced for purity.',                    '100g bag',              34.99, 29.99, 30,  0, 1, 'Lambo', 'https://images.unsplash.com/photo-1615485925510-7e6b4e4e2f2e?w=600&h=600&fit=crop');
 
 -- password: admin123
 INSERT INTO admins (name, email, password, role) VALUES
-('Admin', 'admin@onlinelambo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'superadmin');
+('Admin', 'admin@onlinelambo.com', '$2y$10$y4GUrHjmHdJb.cdnGN0Q1OQH/Q2/KQPFCSWyHjyJoBFmxRhFbzI0O', 'superadmin');
 
 INSERT INTO settings (setting_key, setting_value, label) VALUES
 ('site_name', 'OnlineLambo', 'Site Name'),
