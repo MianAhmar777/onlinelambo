@@ -7,9 +7,13 @@ $db = DB::getInstance();
 $action = $_GET['action'] ?? 'list';
 $id = (int)($_GET['id'] ?? 0);
 
-// Toggle active
-if ($action === 'toggle' && $id) {
-    $db->query("UPDATE users SET is_active = NOT is_active WHERE id = ?", [$id]);
+// Toggle active (POST + CSRF only)
+if ($action === 'toggle' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_verify($_POST['csrf_token'] ?? '')) { die('Invalid CSRF token'); }
+    $toggleId = (int)($_POST['id'] ?? 0);
+    if ($toggleId) {
+        $db->query("UPDATE users SET is_active = NOT is_active WHERE id = ?", [$toggleId]);
+    }
     redirect('/admin/customers.php');
 }
 
@@ -34,9 +38,13 @@ if ($action === 'view' && $id) {
                 <?= $customer['is_active'] ? 'Active' : 'Inactive' ?>
             </span>
         </div>
-        <a href="customers.php?action=toggle&id=<?= $customer['id'] ?>" class="btn btn-outline btn-sm">
-            <?= $customer['is_active'] ? 'Deactivate' : 'Activate' ?>
-        </a>
+        <form method="POST" action="customers.php?action=toggle" style="display:inline;margin:0">
+            <?= csrf_token() ?>
+            <input type="hidden" name="id" value="<?= $customer['id'] ?>">
+            <button type="submit" class="btn btn-outline btn-sm">
+                <?= $customer['is_active'] ? 'Deactivate' : 'Activate' ?>
+            </button>
+        </form>
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 280px;gap:20px;align-items:start">
@@ -162,10 +170,15 @@ include 'includes/admin-header.php';
             <td style="font-weight:500"><?= $c['order_count'] ?></td>
             <td style="color:var(--ag);font-weight:600"><?= formatPrice($c['total_spent']) ?></td>
             <td>
-                <a href="customers.php?action=toggle&id=<?= $c['id'] ?>"
-                   class="badge <?= $c['is_active'] ? 'badge-active' : 'badge-inactive' ?>" style="cursor:pointer">
-                    <?= $c['is_active'] ? 'Active' : 'Inactive' ?>
-                </a>
+                <form method="POST" action="customers.php?action=toggle" style="display:inline;margin:0">
+                    <?= csrf_token() ?>
+                    <input type="hidden" name="id" value="<?= $c['id'] ?>">
+                    <button type="submit"
+                            class="badge <?= $c['is_active'] ? 'badge-active' : 'badge-inactive' ?>"
+                            style="cursor:pointer;border:none;background:none;font:inherit;padding:3px 9px">
+                        <?= $c['is_active'] ? 'Active' : 'Inactive' ?>
+                    </button>
+                </form>
             </td>
             <td><a href="customers.php?action=view&id=<?= $c['id'] ?>" class="btn btn-sm btn-outline">View →</a></td>
         </tr>

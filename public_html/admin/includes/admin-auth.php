@@ -23,6 +23,15 @@ function requireAdmin(): void {
     if (empty($_SESSION['admin_id'])) {
         redirect(SITE_URL . '/admin/login.php');
     }
+
+    // Re-check against the DB on every request: a session started before an
+    // admin was deactivated (or deleted) must not keep working until logout.
+    $admin = DB::fetch("SELECT is_active FROM admins WHERE id = ?", [$_SESSION['admin_id']]);
+    if (!$admin || !$admin['is_active']) {
+        $_SESSION = [];
+        session_destroy();
+        redirect(SITE_URL . '/admin/login.php');
+    }
 }
 
 function requireSuperAdmin(): void {
