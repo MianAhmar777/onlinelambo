@@ -45,9 +45,12 @@ ErrorDocument 404 "Not Found"
 # ----- 10. Disable PHP execution where it isn't needed -----
 # (defense-in-depth; the uploads/ folder also has its own .htaccess)
 
-# ----- 11. Force HTTPS (uncomment once SSL is confirmed working) -----
-# <IfModule mod_rewrite.c>
-#     RewriteEngine On
-#     RewriteCond %{HTTPS} off
-#     RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
-# </IfModule>
+# ----- 11. Force HTTPS in production, but never on local/Docker dev -----
+# (dev serves this same public_html/ over plain HTTP with no cert — a
+# blanket redirect would break `docker compose up` and start-dev.ps1)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+</IfModule>

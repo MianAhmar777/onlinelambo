@@ -109,6 +109,29 @@ input, select, textarea { font-family: var(--font-body); outline: none; }
    TOAST
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 .toast-container { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:10px; }
+
+/* Age verification gate — hidden by default; assets/js/main.js sets
+   display:flex unless localStorage already has age_verified=1. */
+#age-gate {
+  display:none; position:fixed; inset:0; z-index:10000;
+  align-items:center; justify-content:center; padding:20px;
+  background:rgba(10,10,16,0.92); backdrop-filter:blur(6px);
+  transition:opacity 0.3s ease;
+}
+.age-gate-card {
+  max-width:420px; width:100%; background:#fff; border-radius:var(--radius-lg);
+  padding:40px 32px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.4);
+}
+.age-gate-logo {
+  font-family:var(--font-display,Georgia,serif); font-size:22px; font-weight:700;
+  color:var(--text); margin-bottom:18px;
+}
+.age-gate-logo span { color:var(--primary); }
+.age-gate-card h2 { font-size:20px; margin:0 0 10px; color:var(--text); }
+.age-gate-card p { font-size:13.5px; color:var(--text-2); line-height:1.6; margin:0 0 24px; }
+.age-gate-actions { display:flex; flex-direction:column; gap:10px; }
+.age-gate-exit { font-size:13px; color:var(--text-3); text-decoration:none; padding:8px; }
+.age-gate-exit:hover { color:var(--text-2); text-decoration:underline; }
 .toast {
   display:flex; align-items:center; gap:12px;
   padding:14px 20px;

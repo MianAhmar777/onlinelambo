@@ -25,6 +25,20 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 </head>
 <body class="store-theme">
 
+<!-- Age verification gate: hidden by default, shown by main.js unless
+     localStorage already has age_verified=1 (see assets/js/main.js). -->
+<div id="age-gate" role="dialog" aria-modal="true" aria-labelledby="age-gate-title">
+  <div class="age-gate-card">
+    <div class="age-gate-logo">Online<span>Lambo</span></div>
+    <h2 id="age-gate-title">You must be 21+ to enter</h2>
+    <p>This site sells age-restricted products. Please confirm your age to continue.</p>
+    <div class="age-gate-actions">
+      <button type="button" class="btn-glow" onclick="ageVerify()">I am 21 or older — Enter</button>
+      <a href="https://www.google.com" class="age-gate-exit">I am under 21 — Exit</a>
+    </div>
+  </div>
+</div>
+
 <div class="bg-mesh" aria-hidden="true"></div>
 <div class="bg-orbs" aria-hidden="true">
   <span class="orb orb-1"></span>
@@ -52,13 +66,35 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         <div id="search-dropdown" class="search-dropdown" role="listbox"></div>
       </div>
 
+      <?php $_navTypes = getCategoryNavTree(); $_activeCat = $_GET['cat'] ?? ''; ?>
       <nav class="header-nav" aria-label="Main navigation">
         <a href="/" class="nav-link <?= $currentPage==='index.php'?'active':'' ?>">Home</a>
         <a href="/shop.php" class="nav-link <?= $currentPage==='shop.php'?'active':'' ?>">Shop</a>
-        <a href="/shop.php?cat=vapes" class="nav-link">Vapes</a>
-        <a href="/shop.php?cat=electronics" class="nav-link">Electronics</a>
-        <a href="/shop.php?cat=fashion" class="nav-link">Fashion</a>
-        <a href="/shop.php?cat=books" class="nav-link">Books</a>
+        <?php foreach ($_navTypes as $_nt): $_children = $_nt['children']; ?>
+          <div class="nav-item-dropdown">
+            <a href="/shop.php?cat=<?= urlencode($_nt['slug']) ?>" class="nav-link <?= $_activeCat===$_nt['slug']?'active':'' ?>">
+              <?= e($_nt['name']) ?><?php if ($_children): ?><i class="ti ti-chevron-down nav-caret"></i><?php endif; ?>
+            </a>
+            <?php if ($_children): ?>
+              <div class="nav-dropdown-menu">
+                <?php foreach ($_children as $_c1): $_grandchildren = $_c1['children']; ?>
+                  <div class="nav-dropdown-item-wrap">
+                    <a href="/shop.php?cat=<?= urlencode($_c1['slug']) ?>" class="nav-dropdown-link <?= $_activeCat===$_c1['slug']?'active':'' ?>">
+                      <?= e($_c1['name']) ?><?php if ($_grandchildren): ?><i class="ti ti-chevron-right nav-caret-sub"></i><?php endif; ?>
+                    </a>
+                    <?php if ($_grandchildren): ?>
+                      <div class="nav-dropdown-submenu">
+                        <?php foreach ($_grandchildren as $_c2): ?>
+                          <a href="/shop.php?cat=<?= urlencode($_c2['slug']) ?>" class="nav-dropdown-link <?= $_activeCat===$_c2['slug']?'active':'' ?>"><?= e($_c2['name']) ?></a>
+                        <?php endforeach; ?>
+                      </div>
+                    <?php endif; ?>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+        <?php endforeach; ?>
       </nav>
 
       <div class="header-icons">
@@ -90,11 +126,27 @@ $currentPage = basename($_SERVER['PHP_SELF']);
   <!-- Mobile nav -->
   <nav id="mobile-nav" aria-label="Mobile navigation">
     <a href="/" class="nav-link <?= $currentPage==='index.php'?'active':'' ?>"><i class="ti ti-home"></i> Home</a>
-    <a href="/shop.php" class="nav-link <?= $currentPage==='shop.php'?'active':'' ?>"><i class="ti ti-shopping-bag"></i> Shop All</a>
-    <a href="/shop.php?cat=vapes" class="nav-link"><i class="ti ti-smoke"></i> Vapes</a>
-    <a href="/shop.php?cat=electronics" class="nav-link"><i class="ti ti-device-mobile"></i> Electronics</a>
-    <a href="/shop.php?cat=fashion" class="nav-link"><i class="ti ti-shirt"></i> Fashion</a>
-    <a href="/shop.php?cat=books" class="nav-link"><i class="ti ti-book"></i> Books</a>
+
+    <button class="mobile-shop-toggle <?= $currentPage==='shop.php'?'open':'' ?>" id="mobileShopToggle" aria-expanded="<?= $currentPage==='shop.php'?'true':'false' ?>">
+      <span><i class="ti ti-shopping-bag" style="margin-right:8px"></i>Shop</span>
+      <i class="ti ti-chevron-down toggle-chevron"></i>
+    </button>
+    <div class="mobile-shop-sub <?= $currentPage==='shop.php'?'open':'' ?>" id="mobileShopSub">
+      <a href="/shop.php" class="shop-drop-item <?= ($currentPage==='shop.php' && empty($_activeCat))?'active':'' ?>">All Products</a>
+      <?php foreach ($_navTypes as $_mnc): ?>
+        <a href="/shop.php?cat=<?= urlencode($_mnc['slug']) ?>"
+           class="shop-drop-item <?= $_activeCat === $_mnc['slug'] ? 'active' : '' ?>"><?= e($_mnc['name']) ?></a>
+        <?php foreach ($_mnc['children'] as $_mc1): ?>
+          <a href="/shop.php?cat=<?= urlencode($_mc1['slug']) ?>"
+             class="shop-drop-item shop-drop-item-lvl1 <?= $_activeCat === $_mc1['slug'] ? 'active' : '' ?>"><?= e($_mc1['name']) ?></a>
+          <?php foreach ($_mc1['children'] as $_mc2): ?>
+            <a href="/shop.php?cat=<?= urlencode($_mc2['slug']) ?>"
+               class="shop-drop-item shop-drop-item-lvl2 <?= $_activeCat === $_mc2['slug'] ? 'active' : '' ?>"><?= e($_mc2['name']) ?></a>
+          <?php endforeach; ?>
+        <?php endforeach; ?>
+      <?php endforeach; ?>
+    </div>
+
     <a href="/account.php" class="nav-link"><i class="ti ti-user"></i> My Account</a>
     <a href="/cart.php" class="nav-link"><i class="ti ti-shopping-cart"></i> Cart (<?= $cartCount ?>)</a>
     <a href="/logout.php" class="nav-link"><i class="ti ti-logout"></i> Sign Out</a>
@@ -120,6 +172,17 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     var open = nav.classList.toggle('open');
     btn.setAttribute('aria-expanded', open);
     btn.querySelector('i').className = open ? 'ti ti-x' : 'ti ti-menu-2';
+  });
+})();
+// Mobile shop accordion
+(function(){
+  var toggle = document.getElementById('mobileShopToggle');
+  var sub    = document.getElementById('mobileShopSub');
+  if(!toggle||!sub) return;
+  toggle.addEventListener('click', function(){
+    var open = sub.classList.toggle('open');
+    toggle.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', open);
   });
 })();
 </script>

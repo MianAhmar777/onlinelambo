@@ -12,7 +12,13 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
-# Belt-and-suspenders: disable the PHP handler entirely here
+# Belt-and-suspenders: strip any PHP handler mapping here
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+
+# Extra layer for mod_php hosts specifically (RemoveHandler/RemoveType above
+# have no effect when PHP is invoked via PHP-FPM/proxy:fcgi instead of
+# mod_php, so this is additive, not a replacement for the FilesMatch above).
 <IfModule mod_php.c>
     php_admin_flag engine off
 </IfModule>
@@ -22,8 +28,6 @@ Options -Indexes
 <IfModule mod_php8.c>
     php_admin_flag engine off
 </IfModule>
-RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
-RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
 
 # Only allow real image types to be served from here
 <FilesMatch "\.(jpe?g|png|gif|webp|svg|ico)$">
