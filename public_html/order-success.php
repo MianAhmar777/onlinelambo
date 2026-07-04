@@ -5,7 +5,12 @@ requireCustomerLogin();
 
 $orderNum = sanitize($_GET['order'] ?? '');
 $order = $orderNum ? DB::fetch("SELECT * FROM orders WHERE order_number = ?", [$orderNum]) : null;
-if (!$order) { redirect(SITE_URL); }
+// Only the order's owner may view it here — without this, anyone who knows
+// or guesses an order number could see a stranger's name, address, phone,
+// items, and payment method.
+if (!$order || (int)($order['user_id'] ?? 0) !== (int)($_SESSION['user_id'] ?? 0)) {
+    redirect(SITE_URL);
+}
 $items = DB::fetchAll("SELECT * FROM order_items WHERE order_id = ?", [$order['id']]);
 $pageTitle = 'Order Confirmed – OnlineLambo';
 include 'includes/header.php';

@@ -135,8 +135,8 @@ function initSearch(){
         .then(data=>{
           if(!data.length){ drop.style.display='none'; return; }
           drop.innerHTML = data.map(p=>`
-            <a href="/product.php?id=${p.id}" class="search-item">
-              <div class="search-item-em">${p.emoji||'📦'}</div>
+            <a href="/product.php?slug=${encodeURIComponent(p.slug)}" class="search-item">
+              <div class="search-item-em">${escHtml(p.emoji||'📦')}</div>
               <div style="flex:1">
                 <div class="search-item-name">${escHtml(p.name)}</div>
                 <div class="search-item-cat">${escHtml(p.category||'')}</div>
@@ -210,15 +210,8 @@ function initTabs(){
 }
 
 /* ── Mobile Menu ── */
-function initMobileMenu(){
-  const btn = document.getElementById('mobile-menu-btn');
-  const nav = document.getElementById('mobile-nav');
-  if(!btn||!nav) return;
-  btn.addEventListener('click',()=>{
-    nav.classList.toggle('open');
-    btn.setAttribute('aria-expanded', nav.classList.contains('open'));
-  });
-}
+/* Handled by inline script in header.php (includes icon toggle + aria) */
+function initMobileMenu(){}
 
 /* ── Newsletter ── */
 function subscribeNewsletter(form){
