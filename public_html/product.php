@@ -16,15 +16,26 @@ if (!$p) { redirect(SITE_URL . '/shop.php'); }
 
 DB::query("UPDATE products SET views = views + 1 WHERE id = ?", [$p['id']]);
 
+// Ordered by popularity/recency rather than RAND(), which forces a full
+// table scan + sort on every product page view.
 $related = DB::fetchAll("
-    SELECT p.*, c.name as cat_name, c.slug as cat_slug FROM products p
+    SELECT p.*, c.name as cat_name, c.slug as cat_slug, rv.avg_rating, rv.review_count
+    FROM products p
     JOIN categories c ON p.category_id = c.id
+    LEFT JOIN (
+        SELECT product_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+        FROM reviews WHERE is_approved = 1 GROUP BY product_id
+    ) rv ON rv.product_id = p.id
     WHERE p.category_id = ? AND p.id != ? AND p.is_active = 1
-    ORDER BY RAND() LIMIT 4
+    ORDER BY p.views DESC, p.created_at DESC LIMIT 4
 ", [$p['category_id'], $p['id']]);
+
+$productCat = DB::fetch("SELECT * FROM categories WHERE id = ?", [$p['category_id']]);
+$catBreadcrumbPath = $productCat ? getCategoryBreadcrumbPath($productCat) : [];
 
 $reviews    = DB::fetchAll("SELECT * FROM reviews WHERE product_id = ? AND is_approved = 1 ORDER BY created_at DESC", [$p['id']]);
 $avgRating  = count($reviews) ? array_sum(array_column($reviews, 'rating')) / count($reviews) : 0;
+$productSubcats = getProductSubcategories((int)$p['id']);
 $displayPrice = (float)($p['sale_price'] ?? $p['price']);
 $imgSrc     = productImageUrl($p['image'] ?? '', $p['cat_slug'] ?? '');
 
@@ -39,8 +50,10 @@ include 'includes/header.php';
     <a href="<?= SITE_URL ?>">Home</a>
     <span class="sep">›</span>
     <a href="<?= SITE_URL ?>/shop.php">Shop</a>
-    <span class="sep">›</span>
-    <a href="<?= SITE_URL ?>/shop.php?cat=<?= e($p['cat_slug']) ?>"><?= e($p['cat_name']) ?></a>
+    <?php foreach ($catBreadcrumbPath as $_bc): ?>
+      <span class="sep">›</span>
+      <a href="<?= SITE_URL ?>/shop.php?cat=<?= urlencode($_bc['slug']) ?>"><?= e($_bc['name']) ?></a>
+    <?php endforeach; ?>
     <span class="sep">›</span>
     <span><?= e($p['name']) ?></span>
   </nav>
@@ -88,6 +101,16 @@ include 'includes/header.php';
 
       <?php if ($p['short_description']): ?>
         <p class="pd-desc"><?= e($p['short_description']) ?></p>
+      <?php endif; ?>
+
+      <?php if ($productSubcats): ?>
+        <div class="pd-subcats">
+          <?php foreach ($productSubcats as $sc): ?>
+            <a href="<?= SITE_URL ?>/shop.php?subcat=<?= (int)$sc['id'] ?>" class="pd-subcat-chip" title="See other products in <?= e($sc['name']) ?>">
+              <?= e($sc['name']) ?>
+            </a>
+          <?php endforeach; ?>
+        </div>
       <?php endif; ?>
 
       <div class="pd-meta">

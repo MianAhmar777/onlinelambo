@@ -8,8 +8,15 @@ function safeFetchAll(string $sql, array $params = []): array {
     catch (Throwable $e) { error_log('Homepage query: ' . $e->getMessage()); return []; }
 }
 
-$featured     = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug FROM products p JOIN categories c ON c.id = p.category_id WHERE p.is_featured = 1 AND p.is_active = 1 ORDER BY p.id DESC LIMIT 8");
-$new_arrivals = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug FROM products p JOIN categories c ON c.id = p.category_id WHERE p.is_active = 1 ORDER BY p.id DESC LIMIT 4");
+// LEFT JOIN a per-product rating rollup so product-card.php can show a real
+// average/count instead of its old hardcoded fallback (~4 stars, 0 reviews).
+$ratingJoin = "LEFT JOIN (
+    SELECT product_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+    FROM reviews WHERE is_approved = 1 GROUP BY product_id
+) rv ON rv.product_id = p.id";
+
+$featured     = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count FROM products p JOIN categories c ON c.id = p.category_id $ratingJoin WHERE p.is_featured = 1 AND p.is_active = 1 ORDER BY p.id DESC LIMIT 8");
+$new_arrivals = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count FROM products p JOIN categories c ON c.id = p.category_id $ratingJoin WHERE p.is_active = 1 ORDER BY p.id DESC LIMIT 4");
 try { $categories = getCategories(); } catch (Throwable $e) { $categories = []; }
 
 $firstName = e(explode(' ', $_SESSION['user_name'] ?? 'Member')[0]);
