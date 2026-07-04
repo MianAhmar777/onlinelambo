@@ -14,7 +14,10 @@ DirectoryIndex index.php index.html
 </FilesMatch>
 
 # ----- 5. Block access to specific sensitive FILES by name -----
-<FilesMatch "^(config\.php|auto-setup\.php|database\.sql|auto-cron\.php|auto-email\.php|\.env.*|composer\.(json|lock)|package(-lock)?\.json|README\.txt|README\.md)$">
+# auto-cron.php is deliberately NOT listed here: it has its own
+# hash_equals()-gated ?key= check for hosts (e.g. Hostinger) that trigger
+# cron via URL rather than CLI. Blocking it here would make that dead code.
+<FilesMatch "^(config\.php|auto-setup\.php|database\.sql|auto-email\.php|\.env.*|composer\.(json|lock)|package(-lock)?\.json|README\.txt|README\.md)$">
     Require all denied
 </FilesMatch>
 
