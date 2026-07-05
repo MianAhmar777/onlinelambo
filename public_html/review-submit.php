@@ -33,9 +33,12 @@ if ($existing) {
     redirect(SITE_URL . '/product.php?slug=' . urlencode($product['slug']));
 }
 
+$reviewer = DB::fetch("SELECT first_name, last_name FROM users WHERE id = ?", [$user_id]);
+$reviewerName = $reviewer ? trim($reviewer['first_name'] . ' ' . $reviewer['last_name']) : 'Anonymous';
+
 DB::query(
-    "INSERT INTO reviews (product_id, user_id, rating, title, body, is_approved, created_at) VALUES (?,?,?,?,?,0,NOW())",
-    [$product_id, $user_id, $rating, $title, $text]
+    "INSERT INTO reviews (product_id, user_id, reviewer_name, rating, title, body, is_approved, created_at) VALUES (?,?,?,?,?,?,0,NOW())",
+    [$product_id, $user_id, $reviewerName, $rating, $title, $text]
 );
 
 $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Thank you! Your review is pending approval.'];

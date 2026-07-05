@@ -142,10 +142,20 @@ function initSearch(){
                 <div class="search-item-cat">${escHtml(p.category||'')}</div>
               </div>
               <div class="search-item-price">$${parseFloat(p.price).toFixed(2)}</div>
-            </a>`).join('');
+            </a>`).join('') + `
+            <a href="/shop.php?q=${encodeURIComponent(q)}" class="search-item search-item-viewall">
+              View all results for "${escHtml(q)}" <i class="ti ti-arrow-right" aria-hidden="true"></i>
+            </a>`;
           drop.style.display='block';
         }).catch(()=>{ drop.style.display='none'; });
     }, 250);
+  });
+
+  input.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      const q = this.value.trim();
+      if(q) window.location.href = `/shop.php?q=${encodeURIComponent(q)}`;
+    }
   });
 
   input.addEventListener('blur', ()=>setTimeout(()=>drop.style.display='none', 200));
@@ -226,6 +236,7 @@ function subscribeNewsletter(form){
     if(msg){
       msg.textContent = d.message;
       msg.className = 'newsletter-msg ' + (d.success?'text-success':'text-error');
+      msg.style.display = 'inline-block';
     }
     if(d.success){ email.value=''; showToast(d.message,'success'); }
     else showToast(d.message,'error');

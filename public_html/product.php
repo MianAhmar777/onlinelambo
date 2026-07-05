@@ -139,6 +139,9 @@ include 'includes/header.php';
           <button class="pd-add-btn" onclick="addToCart(<?= (int)$p['id'] ?>, +document.getElementById('pdQty').value)">
             <i class="ti ti-shopping-cart"></i> Add to Cart
           </button>
+          <button type="button" class="pd-wl-btn<?= isInWishlist((int)$p['id']) ? ' active' : '' ?>" onclick="toggleWishlist(this, <?= (int)$p['id'] ?>)" aria-label="Add to wishlist" title="Add to wishlist">
+            <i class="ti ti-heart"></i>
+          </button>
         </div>
       <?php else: ?>
         <div class="alert-error"><i class="ti ti-alert-circle"></i> Out of stock — check back soon.</div>

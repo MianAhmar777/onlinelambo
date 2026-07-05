@@ -81,7 +81,7 @@ $products = DB::fetchAll("
     LIMIT $perPage OFFSET $offset
 ", $params);
 
-$categories = getCategories();
+$categories = getTopLevelCategories();
 $subcategoryGroups = getSubcategoriesGroupedByParent();
 $pageTitle = ($currentCat ? e($currentCat['name']) . ' — ' : '') . 'Shop — OnlineLambo';
 include 'includes/header.php';

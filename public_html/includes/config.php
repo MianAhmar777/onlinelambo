@@ -188,9 +188,12 @@ function e(?string $str): string
     return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
 }
 
+// Strips tags and trims for safe storage; does NOT HTML-encode — every render
+// site already escapes with e() at output time, so encoding here too caused
+// double-encoding (e.g. an apostrophe in a name showing up as "&#039;" on screen).
 function sanitize(?string $str): string
 {
-    return htmlspecialchars(strip_tags(trim((string)$str)), ENT_QUOTES, 'UTF-8');
+    return strip_tags(trim((string)$str));
 }
 
 function slug(string $str): string
@@ -629,6 +632,23 @@ function isInWishlist(int $productId): bool
 function getWishlistCount(int $userId): int
 {
     return (int)DB::fetch("SELECT COUNT(*) AS c FROM wishlist WHERE user_id = ?", [$userId])['c'];
+}
+
+/** Full product rows for a user's wishlist, shaped like the shop/homepage product queries so product-card.php can render them as-is. */
+function getWishlistProducts(int $userId): array
+{
+    return DB::fetchAll("
+        SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count
+        FROM wishlist w
+        JOIN products p ON p.id = w.product_id
+        JOIN categories c ON c.id = p.category_id
+        LEFT JOIN (
+            SELECT product_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+            FROM reviews WHERE is_approved = 1 GROUP BY product_id
+        ) rv ON rv.product_id = p.id
+        WHERE w.user_id = ? AND p.is_active = 1
+        ORDER BY w.created_at DESC
+    ", [$userId]);
 }
 
 /** Adds/removes a product from a user's wishlist. Returns the resulting active state (true = now saved). */

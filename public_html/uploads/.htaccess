@@ -19,14 +19,17 @@ RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
 # Extra layer for mod_php hosts specifically (RemoveHandler/RemoveType above
 # have no effect when PHP is invoked via PHP-FPM/proxy:fcgi instead of
 # mod_php, so this is additive, not a replacement for the FilesMatch above).
+# Must use php_flag, not php_admin_flag: the "admin" variant is
+# PHP_INI_SYSTEM-only and Apache rejects it outright in .htaccess
+# ("not allowed here"), taking down every request under this directory.
 <IfModule mod_php.c>
-    php_admin_flag engine off
+    php_flag engine off
 </IfModule>
 <IfModule mod_php7.c>
-    php_admin_flag engine off
+    php_flag engine off
 </IfModule>
 <IfModule mod_php8.c>
-    php_admin_flag engine off
+    php_flag engine off
 </IfModule>
 
 # Only allow real image types to be served from here

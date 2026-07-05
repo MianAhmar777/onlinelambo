@@ -111,8 +111,11 @@ $page = max(1, (int)($_GET['page'] ?? 1));
 $per_page = 25;
 $where = ['1=1']; $params = [];
 if ($search) {
-    $where[] = '(name LIKE ? OR email LIKE ? OR phone LIKE ?)';
-    $like = "%{$search}%"; $params[] = $like; $params[] = $like; $params[] = $like;
+    // users has first_name/last_name, not a single "name" column — the CONCAT
+    // alias below is only visible in that query's own SELECT list, not usable
+    // in a WHERE clause (here or in the COUNT query, which doesn't select it at all).
+    $where[] = '(first_name LIKE ? OR last_name LIKE ? OR email LIKE ? OR phone LIKE ?)';
+    $like = "%{$search}%"; $params[] = $like; $params[] = $like; $params[] = $like; $params[] = $like;
 }
 $where_sql = implode(' AND ', $where);
 $total = $db->query("SELECT COUNT(*) FROM users WHERE {$where_sql}", $params)->fetchColumn();
