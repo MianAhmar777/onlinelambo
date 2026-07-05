@@ -87,9 +87,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </div>
 </body></html>";
 
+                    // Strip CR/LF so a stray newline in the site name can't inject extra mail headers.
+                    $safeSiteName = str_replace(["\r", "\n"], '', $siteName);
+
                     $headers  = "MIME-Version: 1.0\r\n";
                     $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-                    $headers .= "From: $siteName <noreply@onlinelambo.com>\r\n";
+                    $headers .= "From: $safeSiteName <noreply@onlinelambo.com>\r\n";
                     $headers .= "X-Mailer: PHP/" . phpversion() . "\r\n";
 
                     mail($email, $subject, $body, $headers);

@@ -8,9 +8,18 @@ function safeFetchAll(string $sql, array $params = []): array {
     catch (Throwable $e) { error_log('Homepage query: ' . $e->getMessage()); return []; }
 }
 
-$featured     = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug FROM products p JOIN categories c ON c.id = p.category_id WHERE p.is_featured = 1 AND p.is_active = 1 ORDER BY p.id DESC LIMIT 8");
-$new_arrivals = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug FROM products p JOIN categories c ON c.id = p.category_id WHERE p.is_active = 1 ORDER BY p.id DESC LIMIT 4");
-try { $categories = getCategories(); } catch (Throwable $e) { $categories = []; }
+// LEFT JOIN a per-product rating rollup so product-card.php can show a real
+// average/count instead of its old hardcoded fallback (~4 stars, 0 reviews).
+$ratingJoin = "LEFT JOIN (
+    SELECT product_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+    FROM reviews WHERE is_approved = 1 GROUP BY product_id
+) rv ON rv.product_id = p.id";
+
+$featured     = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count FROM products p JOIN categories c ON c.id = p.category_id $ratingJoin WHERE p.is_featured = 1 AND p.is_active = 1 ORDER BY p.id DESC LIMIT 8");
+$new_arrivals = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count FROM products p JOIN categories c ON c.id = p.category_id $ratingJoin WHERE p.is_active = 1 ORDER BY p.id DESC LIMIT 8");
+$best_sellers = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count FROM products p JOIN categories c ON c.id = p.category_id $ratingJoin WHERE p.is_active = 1 ORDER BY p.views DESC LIMIT 8");
+$top_rated    = safeFetchAll("SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count FROM products p JOIN categories c ON c.id = p.category_id $ratingJoin WHERE p.is_active = 1 AND rv.avg_rating IS NOT NULL ORDER BY rv.avg_rating DESC, rv.review_count DESC LIMIT 8");
+try { $categories = getTopLevelCategories(); } catch (Throwable $e) { $categories = []; }
 
 $firstName = e(explode(' ', $_SESSION['user_name'] ?? 'Member')[0]);
 $pageTitle = 'Home — OnlineLambo';
@@ -23,11 +32,12 @@ include 'includes/header.php';
   <div class="hero-premium-inner">
     <div class="hero-eyebrow-pill">
       <span class="dot"></span>
-      Houston's #1 Premium Smoke Shop
+      Houston's Most Trusted Premium Smoke Shop
     </div>
+    <span class="hero-gold-rule"></span>
     <h1>Welcome back, <em><?= $firstName ?></em></h1>
     <p class="hero-premium-desc">
-      Premium vapes, gummies, kratom &amp; more. Age-verified, discreet packaging, same-day dispatch from Houston.
+      Curated vapes, gummies &amp; kratom — every product lab-tested for quality. Age-verified, discreetly packaged, and dispatched same-day from Houston.
     </p>
     <div class="hero-premium-btns">
       <a href="/shop.php" class="btn-glow"><i class="ti ti-shopping-bag"></i> Shop Now</a>
@@ -109,14 +119,22 @@ include 'includes/header.php';
 </section>
 <?php endif; ?>
 
-<!-- FEATURED PRODUCTS -->
-<section class="section-premium">
+<!-- COLLECTIONS -->
+<section class="section-premium" style="padding-bottom:80px">
   <div class="container">
     <div class="section-head">
-      <h2>Featured <span class="accent">Products</span></h2>
+      <h2>Shop Our <span class="accent">Collections</span></h2>
       <a href="/shop.php">Shop all <i class="ti ti-arrow-right"></i></a>
     </div>
-    <div class="product-grid stagger">
+
+    <div class="collection-tabs" role="tablist">
+      <button type="button" class="collection-tab active" data-tab="featured" role="tab" aria-selected="true">Featured</button>
+      <button type="button" class="collection-tab" data-tab="new" role="tab" aria-selected="false">New Arrivals</button>
+      <button type="button" class="collection-tab" data-tab="bestsellers" role="tab" aria-selected="false">Best Sellers</button>
+      <button type="button" class="collection-tab" data-tab="toprated" role="tab" aria-selected="false">Top Rated</button>
+    </div>
+
+    <div class="product-grid stagger collection-panel active" id="tab-featured">
       <?php foreach ($featured as $p): ?>
         <?php include 'includes/product-card.php'; ?>
       <?php endforeach; ?>
@@ -124,24 +142,49 @@ include 'includes/header.php';
         <p style="color:var(--text-3);grid-column:1/-1;text-align:center;padding:60px 0">No featured products yet. <a href="/shop.php" style="color:var(--primary)">Browse all →</a></p>
       <?php endif; ?>
     </div>
-  </div>
-</section>
 
-<!-- NEW ARRIVALS -->
-<?php if ($new_arrivals): ?>
-<section class="section-premium" style="padding-bottom:80px">
-  <div class="container">
-    <div class="section-head">
-      <h2>New <span class="accent">Arrivals</span></h2>
-      <a href="/shop.php?sort=newest">See newest <i class="ti ti-arrow-right"></i></a>
-    </div>
-    <div class="product-grid stagger">
+    <div class="product-grid stagger collection-panel" id="tab-new">
       <?php foreach ($new_arrivals as $p): ?>
         <?php include 'includes/product-card.php'; ?>
       <?php endforeach; ?>
+      <?php if (empty($new_arrivals)): ?>
+        <p style="color:var(--text-3);grid-column:1/-1;text-align:center;padding:60px 0">No new arrivals yet. <a href="/shop.php" style="color:var(--primary)">Browse all →</a></p>
+      <?php endif; ?>
+    </div>
+
+    <div class="product-grid stagger collection-panel" id="tab-bestsellers">
+      <?php foreach ($best_sellers as $p): ?>
+        <?php include 'includes/product-card.php'; ?>
+      <?php endforeach; ?>
+      <?php if (empty($best_sellers)): ?>
+        <p style="color:var(--text-3);grid-column:1/-1;text-align:center;padding:60px 0">No best sellers yet. <a href="/shop.php" style="color:var(--primary)">Browse all →</a></p>
+      <?php endif; ?>
+    </div>
+
+    <div class="product-grid stagger collection-panel" id="tab-toprated">
+      <?php foreach ($top_rated as $p): ?>
+        <?php include 'includes/product-card.php'; ?>
+      <?php endforeach; ?>
+      <?php if (empty($top_rated)): ?>
+        <p style="color:var(--text-3);grid-column:1/-1;text-align:center;padding:60px 0">No rated products yet. <a href="/shop.php" style="color:var(--primary)">Browse all →</a></p>
+      <?php endif; ?>
     </div>
   </div>
 </section>
-<?php endif; ?>
+
+<script>
+(function(){
+  var tabs = document.querySelectorAll('.collection-tab');
+  tabs.forEach(function(tab){
+    tab.addEventListener('click', function(){
+      tabs.forEach(function(t){ t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+      document.querySelectorAll('.collection-panel').forEach(function(p){ p.classList.remove('active'); });
+      tab.classList.add('active');
+      tab.setAttribute('aria-selected','true');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+})();
+</script>
 
 <?php include 'includes/footer.php'; ?>

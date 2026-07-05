@@ -5,9 +5,10 @@ requireAdmin();
 
 $db = DB::getInstance();
 
-// Delete subscriber
-if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])) {
-    $db->query("DELETE FROM newsletter WHERE id = ?", [(int)$_GET['id']]);
+// Delete subscriber (POST + CSRF only)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
+    if (!csrf_verify($_POST['csrf_token'] ?? '')) { die('Invalid CSRF token'); }
+    $db->query("DELETE FROM newsletter WHERE id = ?", [(int)($_POST['id'] ?? 0)]);
     $_SESSION['admin_flash'] = ['msg' => 'Subscriber removed.', 'type' => 'success'];
     redirect('/admin/newsletter.php');
 }
@@ -87,7 +88,14 @@ include 'includes/admin-header.php';
             <td style="color:var(--text-muted)"><?= $offset + $i + 1 ?></td>
             <td><?= e($s['email']) ?></td>
             <td style="color:var(--text-muted)"><?= date('M j, Y g:i A', strtotime($s['subscribed_at'])) ?></td>
-            <td><a href="newsletter.php?action=delete&id=<?= $s['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Remove subscriber?')">Remove</a></td>
+            <td>
+                <form method="POST" style="display:inline;margin:0" onsubmit="return confirm('Remove subscriber?')">
+                    <?= csrf_token() ?>
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="id" value="<?= $s['id'] ?>">
+                    <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+                </form>
+            </td>
         </tr>
         <?php endforeach; ?>
         </tbody>

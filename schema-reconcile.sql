@@ -16,12 +16,20 @@
 -- ============================================================
 
 -- ---------- categories ----------
+ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `parent_id` INT NULL DEFAULT NULL AFTER `id`;
+ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `level` TINYINT NOT NULL DEFAULT 0 AFTER `parent_id`;
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `description` TEXT NULL AFTER `slug`;
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `image` VARCHAR(255) NULL AFTER `description`;
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `icon` VARCHAR(100) DEFAULT '🛒' AFTER `image`;
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `sort_order` INT DEFAULT 0 AFTER `icon`;
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `is_active` TINYINT(1) DEFAULT 1 AFTER `sort_order`;
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+-- Existing rows with no parent are already top-level (level 0) by default.
+-- Backfill `level` for any pre-existing sub-categories based on their parent's level:
+UPDATE `categories` child
+JOIN `categories` parent ON child.parent_id = parent.id
+SET child.level = parent.level + 1
+WHERE child.parent_id IS NOT NULL;
 
 -- ---------- products ----------
 ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `short_description` VARCHAR(500) NULL AFTER `description`;
@@ -119,6 +127,31 @@ UPDATE `coupons` SET `type` = 'percent' WHERE `type` = 'percentage';
 -- ---------- settings ----------
 ALTER TABLE `settings` ADD COLUMN IF NOT EXISTS `setting_value` TEXT NULL;
 ALTER TABLE `settings` ADD COLUMN IF NOT EXISTS `label` VARCHAR(255) NULL;
+
+-- ---------- product_subcategories (new: many-to-many product tagging) ----------
+-- A product's single primary category stays on `products.category_id`. This
+-- table additionally lets a product be tagged under any number of
+-- sub-categories (categories with parent_id set).
+CREATE TABLE IF NOT EXISTS `product_subcategories` (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    subcategory_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_product_subcategory (product_id, subcategory_id),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (subcategory_id) REFERENCES categories(id) ON DELETE CASCADE
+);
+
+-- ---------- wishlist (new: a logged-in customer's saved products) ----------
+CREATE TABLE IF NOT EXISTS `wishlist` (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    product_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_user_product (user_id, product_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
 
 -- ============================================================
 -- DONE. Run schema-verify.sql next to confirm.

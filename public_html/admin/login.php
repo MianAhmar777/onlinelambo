@@ -152,12 +152,6 @@ body{font-family:'Inter',sans-serif;background:#f3f4f6;min-height:100vh;display:
       </div>
     <?php endif; ?>
 
-    <?php if (!empty($_GET['reset']) === 'done'): ?>
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;padding:11px 14px;border-radius:9px;font-size:13px;margin-bottom:18px;display:flex;align-items:center;gap:8px">
-        <i class="ti ti-circle-check"></i> Password reset successful. Please sign in.
-      </div>
-    <?php endif; ?>
-
     <?php if (!empty($_GET['reset']) && $_GET['reset'] === 'done'): ?>
       <div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;padding:11px 14px;border-radius:9px;font-size:13px;margin-bottom:18px;display:flex;align-items:center;gap:8px">
         <i class="ti ti-circle-check"></i> Password reset successful. Please sign in with your new password.

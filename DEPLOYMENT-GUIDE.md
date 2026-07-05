@@ -74,8 +74,7 @@ In incognito, each should be blocked while the store still works:
   states).
 
 ## Known issues NOT yet fixed (next pass)
-- `review-submit.php` uses `$_SESSION['user']['id']` (should be `user_id`) —
-  review submission fails.
-- `includes/product-card.php` links `product.php?id=` but the page expects
-  `?slug=` — homepage card clicks mis-route. Renders safely otherwise.
+- None currently tracked. The previous two entries here (`review-submit.php`
+  session key, `product-card.php` link target) were fixed in a later pass and
+  verified against the running app.
 ```

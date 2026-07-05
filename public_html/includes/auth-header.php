@@ -20,6 +20,19 @@ $pageTitle = $pageTitle ?? 'OnlineLambo';
 <link rel="stylesheet" href="/assets/css/premium.css">
 </head>
 <body class="auth-body">
+<!-- Age verification gate: hidden by default, shown by main.js unless
+     localStorage already has age_verified=1 (see assets/js/main.js). -->
+<div id="age-gate" role="dialog" aria-modal="true" aria-labelledby="age-gate-title">
+  <div class="age-gate-card">
+    <div class="age-gate-logo">Online<span>Lambo</span></div>
+    <h2 id="age-gate-title">You must be 21+ to enter</h2>
+    <p>This site sells age-restricted products. Please confirm your age to continue.</p>
+    <div class="age-gate-actions">
+      <button type="button" class="btn-glow" onclick="ageVerify()">I am 21 or older — Enter</button>
+      <a href="https://www.google.com" class="age-gate-exit">I am under 21 — Exit</a>
+    </div>
+  </div>
+</div>
 <div class="bg-mesh" aria-hidden="true"></div>
 <div class="bg-orbs" aria-hidden="true">
   <span class="orb orb-1"></span>

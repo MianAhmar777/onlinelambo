@@ -2,24 +2,31 @@
 require_once dirname(__DIR__) . '/includes/config.php';
 if (!isAdminLoggedIn()) { redirect(SITE_URL . '/admin/login.php'); }
 
-$results = [];
+$results = null;
 
-$statements = [
-    // users — password reset columns
-    "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `age_verified` TINYINT(1) DEFAULT 0",
-    "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `reset_token` VARCHAR(64) NULL",
-    "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `reset_expires` DATETIME NULL",
-    // admins — password reset columns
-    "ALTER TABLE `admins` ADD COLUMN IF NOT EXISTS `reset_token` VARCHAR(64) NULL AFTER `last_login`",
-    "ALTER TABLE `admins` ADD COLUMN IF NOT EXISTS `reset_expires` DATETIME NULL AFTER `reset_token`",
-];
+// State-changing action: require POST + CSRF, same as every other admin
+// action that mutates the database.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_verify($_POST['csrf_token'] ?? '')) { die('Invalid CSRF token'); }
 
-foreach ($statements as $sql) {
-    try {
-        DB::query($sql, []);
-        $results[] = ['ok' => true,  'sql' => $sql];
-    } catch (Exception $e) {
-        $results[] = ['ok' => false, 'sql' => $sql, 'err' => $e->getMessage()];
+    $results = [];
+    $statements = [
+        // users — password reset columns
+        "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `age_verified` TINYINT(1) DEFAULT 0",
+        "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `reset_token` VARCHAR(64) NULL",
+        "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `reset_expires` DATETIME NULL",
+        // admins — password reset columns
+        "ALTER TABLE `admins` ADD COLUMN IF NOT EXISTS `reset_token` VARCHAR(64) NULL AFTER `last_login`",
+        "ALTER TABLE `admins` ADD COLUMN IF NOT EXISTS `reset_expires` DATETIME NULL AFTER `reset_token`",
+    ];
+
+    foreach ($statements as $sql) {
+        try {
+            DB::query($sql, []);
+            $results[] = ['ok' => true,  'sql' => $sql];
+        } catch (Exception $e) {
+            $results[] = ['ok' => false, 'sql' => $sql, 'err' => $e->getMessage()];
+        }
     }
 }
 ?>
@@ -42,6 +49,14 @@ code{background:#f4f4f5;padding:2px 6px;border-radius:4px;font-size:12px;color:#
 <body>
 <h1>Database Migration</h1>
 
+<?php if ($results === null): ?>
+<p>This applies a fixed set of idempotent <code>ADD COLUMN IF NOT EXISTS</code> statements. Safe to re-run.</p>
+<form method="POST">
+    <?= csrf_token() ?>
+    <button type="submit" class="back" style="border:none;cursor:pointer">Run Migration</button>
+</form>
+<?php else: ?>
+
 <?php foreach ($results as $r): ?>
 <div class="row">
     <span class="<?= $r['ok'] ? 'ok' : 'fail' ?>"><?= $r['ok'] ? '✓ OK' : '✗ FAIL' ?></span>
@@ -59,6 +74,8 @@ code{background:#f4f4f5;padding:2px 6px;border-radius:4px;font-size:12px;color:#
 <p style="color:#16a34a;font-weight:600;margin-top:16px">✓ All migrations applied. You can delete this file now.</p>
 <?php else: ?>
 <p style="color:#dc2626;font-weight:600;margin-top:16px">Some statements failed — see errors above.</p>
+<?php endif; ?>
+
 <?php endif; ?>
 
 <a href="dashboard.php" class="back">← Back to Dashboard</a>

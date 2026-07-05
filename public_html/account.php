@@ -42,6 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 }
 
 $orders = $db->query("SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC", [$user_id])->fetchAll();
+$wishlistCount = getWishlistCount($user_id);
+$wishlistProducts = $tab === 'wishlist' ? getWishlistProducts($user_id) : [];
 
 $view_order = null;
 if (isset($_GET['order_id'])) {
@@ -87,6 +89,12 @@ include 'includes/header.php';
           <i class="ti ti-package"></i> My Orders
           <?php if (count($orders)): ?>
             <span style="margin-left:auto;background:var(--primary-light);color:var(--primary);padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700"><?= count($orders) ?></span>
+          <?php endif; ?>
+        </a>
+        <a href="account.php?tab=wishlist" class="account-nav-link <?= $tab==='wishlist'?'active':'' ?>">
+          <i class="ti ti-heart"></i> My Wishlist
+          <?php if ($wishlistCount): ?>
+            <span style="margin-left:auto;background:var(--primary-light);color:var(--primary);padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700"><?= $wishlistCount ?></span>
           <?php endif; ?>
         </a>
         <a href="account.php?tab=settings" class="account-nav-link <?= $tab==='settings'?'active':'' ?>">
@@ -194,6 +202,26 @@ include 'includes/header.php';
             <?php endif; ?>
           </div>
         <?php endif; ?>
+
+      <?php elseif ($tab === 'wishlist'): ?>
+
+        <div class="account-card">
+          <h1>My Wishlist</h1>
+          <?php if (empty($wishlistProducts)): ?>
+            <div class="order-empty">
+              <i class="ti ti-heart"></i>
+              <h3>Your wishlist is empty</h3>
+              <p>Tap the heart on any product to save it here.</p>
+              <a href="shop.php" class="btn-glow" style="font-size:14px;padding:12px 28px"><i class="ti ti-shopping-bag"></i> Browse Products</a>
+            </div>
+          <?php else: ?>
+            <div class="product-grid">
+              <?php foreach ($wishlistProducts as $p): ?>
+                <?php include 'includes/product-card.php'; ?>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+        </div>
 
       <?php elseif ($tab === 'settings'): ?>
 

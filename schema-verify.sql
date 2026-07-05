@@ -15,10 +15,24 @@ ORDER BY TABLE_NAME, ORDINAL_POSITION;
 
 -- ---- 2. Targeted existence checks (each should return the listed count) ----
 
--- users: expect 4 rows (first_name,last_name,phone,is_active)
+-- users: expect 6 (first_name,last_name,phone,is_active,reset_token,age_verified)
 SELECT COUNT(*) AS users_ok FROM INFORMATION_SCHEMA.COLUMNS
 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users'
-  AND COLUMN_NAME IN ('first_name','last_name','phone','is_active');  -- expect 4
+  AND COLUMN_NAME IN ('first_name','last_name','phone','is_active','reset_token','age_verified');  -- expect 6
+
+-- admins: expect 2 (reset_token, reset_expires) — password reset silently
+-- fails without these; this is the exact gap that broke a fresh install.
+SELECT COUNT(*) AS admins_reset_ok FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='admins'
+  AND COLUMN_NAME IN ('reset_token','reset_expires');  -- expect 2
+
+-- product_subcategories: expect 1 (table must exist for sub-category tagging)
+SELECT COUNT(*) AS product_subcategories_table_ok FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='product_subcategories';  -- expect 1
+
+-- wishlist: expect 1 (table must exist for the wishlist heart-icon feature)
+SELECT COUNT(*) AS wishlist_table_ok FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='wishlist';  -- expect 1
 
 -- categories: expect 3 (sort_order, icon, is_active)
 SELECT COUNT(*) AS categories_ok FROM INFORMATION_SCHEMA.COLUMNS

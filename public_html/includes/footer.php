@@ -38,11 +38,10 @@
       </div>
 
       <div>
-        <div class="footer-col-title">Categories</div>
-        <a href="/shop.php?cat=vapes" class="footer-link"><i class="ti ti-smoke"></i> Vapes</a>
-        <a href="/shop.php?cat=electronics" class="footer-link"><i class="ti ti-device-mobile"></i> Electronics</a>
-        <a href="/shop.php?cat=fashion" class="footer-link"><i class="ti ti-shirt"></i> Fashion</a>
-        <a href="/shop.php?cat=books" class="footer-link"><i class="ti ti-book"></i> Books</a>
+        <div class="footer-col-title">Shop By Type</div>
+        <?php foreach (getTopLevelCategories() as $_fc): ?>
+          <a href="/shop.php?cat=<?= urlencode($_fc['slug']) ?>" class="footer-link"><?= e($_fc['name']) ?></a>
+        <?php endforeach; ?>
         <a href="/shop.php?featured=1" class="footer-link"><i class="ti ti-star"></i> Featured</a>
       </div>
     </div>
@@ -50,7 +49,7 @@
     <div class="footer-bottom">
       <span class="footer-copy">© <?= date('Y') ?> OnlineLambo · Houston, TX · All rights reserved</span>
       <div class="footer-bottom-badges">
-        <span class="footer-bottom-badge" style="background:rgba(196,18,48,0.15);color:#FECDD3;border:1px solid rgba(196,18,48,0.25)">21+ Only</span>
+        <span class="footer-bottom-badge" style="background:rgba(201,162,74,0.15);color:#E8CE97;border:1px solid rgba(201,162,74,0.3)">21+ Only</span>
         <span class="footer-bottom-badge" style="background:rgba(74,222,128,0.1);color:#86EFAC;border:1px solid rgba(74,222,128,0.2)">✓ Age Verified</span>
         <span class="footer-bottom-badge" style="background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.12)">🔒 SSL Secure</span>
       </div>
@@ -65,5 +64,8 @@
 </footer>
 
 <script src="/assets/js/main.js"></script>
+<?php if (!empty($_SESSION['flash'])): $flash = $_SESSION['flash']; unset($_SESSION['flash']); ?>
+<script>showToast(<?= json_encode($flash['msg']) ?>, <?= json_encode($flash['type'] === 'error' ? 'error' : 'success') ?>);</script>
+<?php endif; ?>
 </body>
 </html>

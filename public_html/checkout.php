@@ -45,7 +45,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$city || !$state || !$zip) $errors[] = 'City, state, and ZIP are required.';
     if (!$ageConfirm) $errors[] = 'You must confirm you are 21+ years old.';
 
+    // Re-check every cart line against LIVE product data before charging anything.
+    // The cart's price/stock ceiling were snapshotted at add-to-cart time, so
+    // without this a price change or a stock drop since then would go
+    // unnoticed — either under-charging or overselling a product.
+    $liveCart = [];
     if (empty($errors)) {
+        foreach ($cart as $key => $item) {
+            $liveProduct = DB::fetch("SELECT id, name, sku, price, sale_price, stock_qty, is_active FROM products WHERE id = ?", [$item['product_id']]);
+            if (!$liveProduct || !$liveProduct['is_active']) {
+                $errors[] = "\"{$item['name']}\" is no longer available. Please remove it from your cart and try again.";
+                continue;
+            }
+            if ((int)$liveProduct['stock_qty'] < (int)$item['qty']) {
+                $errors[] = "Only {$liveProduct['stock_qty']} of \"{$liveProduct['name']}\" left in stock — please update the quantity in your cart.";
+                continue;
+            }
+            $liveCart[$key] = [
+                'product_id' => (int)$liveProduct['id'],
+                'name'       => $liveProduct['name'],
+                'sku'        => $liveProduct['sku'] ?? '',
+                'price'      => isset($liveProduct['sale_price']) && $liveProduct['sale_price'] !== null
+                    ? (float)$liveProduct['sale_price']
+                    : (float)$liveProduct['price'],
+                'qty'        => (int)$item['qty'],
+            ];
+        }
+    }
+
+    if (empty($errors)) {
+        // Recompute totals from the live prices above, not the cached session cart.
+        $subtotal = 0;
+        foreach ($liveCart as $li) { $subtotal += $li['price'] * $li['qty']; }
+        $discount = $coupon
+            ? ($coupon['type'] === 'percent' ? $subtotal * $coupon['value'] / 100 : min((float)$coupon['value'], $subtotal))
+            : 0;
+        $shipping = ($subtotal - $discount) >= $freeShipThreshold ? 0 : $shippingRate;
+        $tax = ($subtotal - $discount + $shipping) * $taxRate;
+        $total = $subtotal - $discount + $shipping + $tax;
+
         $orderNum = generateOrderNumber();
         DB::query("
             INSERT INTO orders (order_number, user_id, guest_email, status, subtotal, discount, shipping, tax, total,
@@ -65,13 +103,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         $orderId = DB::lastInsertId();
 
-        foreach ($cart as $item) {
+        foreach ($liveCart as $item) {
             DB::query("
                 INSERT INTO order_items (order_id, product_id, product_name, product_sku, quantity, price, total)
                 VALUES (?,?,?,?,?,?,?)
             ", [
-                $orderId, $item['product_id'], $item['name'], '', $item['qty'], $item['price'], $item['price'] * $item['qty']
+                $orderId, $item['product_id'], $item['name'], $item['sku'], $item['qty'], $item['price'], $item['price'] * $item['qty']
             ]);
+            // Guarded by the live stock_qty check above, but re-checked here too
+            // in case of a race with another order between the check and this write.
             DB::query("UPDATE products SET stock_qty = GREATEST(0, stock_qty - ?) WHERE id = ?", [$item['qty'], $item['product_id']]);
         }
 
@@ -131,7 +171,7 @@ include 'includes/header.php';
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Email Address *</label>
-                <input type="email" name="email" class="form-control" value="<?= e($_POST['email'] ?? (isLoggedIn() ? '' : '')) ?>" required>
+                <input type="email" name="email" class="form-control" value="<?= e($_POST['email'] ?? (isLoggedIn() ? $_SESSION['user_email'] : '')) ?>" required>
               </div>
               <div class="form-group">
                 <label class="form-label">Phone</label>

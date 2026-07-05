@@ -34,6 +34,18 @@
   --st:  #f1f5f9;        /* sidebar primary text (on dark bg)   */
   --st2: #94a3b8;        /* sidebar muted text                  */
   --st3: #475569;        /* sidebar group labels                */
+
+  /* ── Aliases ── several admin pages (products.php, admins.php,
+     coupons.php, newsletter.php, reviews.php, settings.php) reference these
+     names directly but they were never defined, so `color`/`border` using
+     them silently fell through to the inherited value instead of erroring —
+     e.g. borders around image previews not rendering, and the active
+     pagination button showing no highlight at all. */
+  --text-muted:   var(--at3);
+  --admin-muted:  var(--at3);
+  --admin-text:   var(--at2);
+  --admin-border: var(--abr);
+  --admin-gold:   var(--ag);
 }
 
 /* ── Base ── */

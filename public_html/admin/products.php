@@ -107,17 +107,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // Sub-categories: only IDs that are actually sub-categories (level > 0)
+    // survive inside saveProductSubcategories() itself, so a tampered form
+    // submission can't tag a product under a top-level category.
+    $subcategoryIds = array_map('intval', (array)($_POST['subcategory_ids'] ?? []));
+
     if ($id > 0) {
         $existing = DB::fetch("SELECT id FROM products WHERE slug = ? AND id != ?", [$slug, $id]);
         if ($existing) $slug .= '-' . $id;
         DB::query("UPDATE products SET category_id=?,name=?,slug=?,description=?,short_description=?,price=?,sale_price=?,stock_qty=?,sku=?,image=?,brand=?,flavor=?,nicotine_level=?,strength=?,weight=?,is_featured=?,is_active=? WHERE id=?",
             [$catId,$name,$slug,$desc,$shortDesc,$price,$salePrice,$stock,$sku,$image,$brand,$flavor,$nicotine,$strength,$weight,$featured,$active,$id]);
+        saveProductSubcategories($id, $subcategoryIds);
         $msg = 'Product updated successfully!';
     } else {
         $existing = DB::fetch("SELECT id FROM products WHERE slug = ?", [$slug]);
         if ($existing) $slug .= '-' . time();
         DB::query("INSERT INTO products (category_id,name,slug,description,short_description,price,sale_price,stock_qty,sku,image,brand,flavor,nicotine_level,strength,weight,is_featured,is_active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [$catId,$name,$slug,$desc,$shortDesc,$price,$salePrice,$stock,$sku,$image,$brand,$flavor,$nicotine,$strength,$weight,$featured,$active]);
+        saveProductSubcategories((int)DB::lastInsertId(), $subcategoryIds);
         $msg = 'Product added successfully!';
     }
     $_SESSION['admin_flash'] = ['msg' => $msg, 'type' => 'success'];
@@ -148,11 +155,39 @@ if ($action === 'toggle' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // For add/edit form
 $editProduct = null;
+$editProductSubcategoryIds = [];
 if ($action === 'edit' && isset($_GET['id'])) {
     $editProduct = DB::fetch("SELECT * FROM products WHERE id = ?", [(int)$_GET['id']]);
     if (!$editProduct) redirect(ADMIN_URL . '/products.php');
+    $editProductSubcategoryIds = getProductSubcategoryIds((int)$editProduct['id']);
 }
 $categories = getCategories();
+
+// Flatten the (up to 3-level) category tree into a single indent-ordered list,
+// so the "Category" picker can offer every level — not just direct children.
+$catById = [];
+foreach ($categories as $c) { $catById[(int)$c['id']] = $c; }
+$childrenOf = [];
+foreach ($categories as $c) {
+    if (!empty($c['parent_id'])) $childrenOf[(int)$c['parent_id']][] = (int)$c['id'];
+}
+$flattenCategories = function (array $ids) use (&$flattenCategories, $catById, $childrenOf): array {
+    usort($ids, fn($a, $b) => [$catById[$a]['sort_order'], $catById[$a]['name']] <=> [$catById[$b]['sort_order'], $catById[$b]['name']]);
+    $out = [];
+    foreach ($ids as $id) {
+        $out[] = $catById[$id];
+        if (!empty($childrenOf[$id])) {
+            $out = array_merge($out, $flattenCategories($childrenOf[$id]));
+        }
+    }
+    return $out;
+};
+$topIds = [];
+foreach ($categories as $c) { if (empty($c['parent_id'])) $topIds[] = (int)$c['id']; }
+$categoryOptions = $flattenCategories($topIds);
+
+// Sub-categories (level > 0), grouped by parent — for the "Assign Sub-Categories" checkbox list.
+$subcategoryGroups = getSubcategoriesGroupedByParent();
 
 // Pagination & filters
 $search      = sanitize($_GET['q'] ?? '');
@@ -181,7 +216,11 @@ $page       = min($page, $totalPages);
 $offset     = ($page - 1) * $perPage;
 
 $products = DB::fetchAll(
-    "SELECT p.*, c.name as cat_name FROM products p JOIN categories c ON p.category_id = c.id WHERE $whereStr ORDER BY p.$sort $dir LIMIT $perPage OFFSET $offset",
+    "SELECT p.*, c.name as cat_name, catparent.name as cat_parent_name
+     FROM products p
+     JOIN categories c ON p.category_id = c.id
+     LEFT JOIN categories catparent ON catparent.id = c.parent_id
+     WHERE $whereStr ORDER BY p.$sort $dir LIMIT $perPage OFFSET $offset",
     $params
 );
 
@@ -218,13 +257,40 @@ include dirname(__DIR__) . '/admin/includes/admin-header.php';
         <label class="form-label">Category <span style="color:var(--red)">*</span></label>
         <select name="category_id" class="form-control" required>
           <option value="">Select category...</option>
-          <?php foreach ($categories as $cat): ?>
-            <option value="<?= $cat['id'] ?>" <?= ($editProduct['category_id'] ?? 0) == $cat['id'] ? 'selected' : '' ?>>
-              <?= e($cat['name']) ?>
+          <?php foreach ($categoryOptions as $opt): ?>
+            <option value="<?= $opt['id'] ?>" <?= ($editProduct['category_id'] ?? 0) == $opt['id'] ? 'selected' : '' ?>>
+              <?= str_repeat('&nbsp;&nbsp;', (int)$opt['level']) ?><?= $opt['level'] > 0 ? '↳ ' : '' ?><?= e($opt['name']) ?>
             </option>
           <?php endforeach; ?>
         </select>
       </div>
+    </div>
+
+    <!-- Sub-Categories (many-to-many; independent of the single primary Category above) -->
+    <div class="form-group">
+      <label class="form-label">Sub-Categories
+        <span style="font-weight:400;color:var(--admin-muted);font-size:11px">(optional — a product can have several)</span>
+      </label>
+      <?php if (empty($subcategoryGroups)): ?>
+        <div class="form-control" style="background:rgba(255,255,255,.03);cursor:default;color:var(--admin-muted)">
+          No sub-categories exist yet. Create some under <a href="categories.php" style="color:var(--admin-gold)">Categories</a> first.
+        </div>
+      <?php else: ?>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:14px;background:rgba(255,255,255,.03);border-radius:10px;border:1px solid var(--admin-border)">
+          <?php foreach ($subcategoryGroups as $group): ?>
+            <div>
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--admin-muted);margin-bottom:6px"><?= e($group['parent_name']) ?></div>
+              <?php foreach ($group['children'] as $sub): ?>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0;cursor:pointer">
+                  <input type="checkbox" name="subcategory_ids[]" value="<?= $sub['id'] ?>"
+                         <?= in_array((int)$sub['id'], $editProductSubcategoryIds, true) ? 'checked' : '' ?>>
+                  <?= e($sub['name']) ?>
+                </label>
+              <?php endforeach; ?>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
     </div>
 
     <!-- Descriptions -->
@@ -313,7 +379,7 @@ include dirname(__DIR__) . '/admin/includes/admin-header.php';
       <div class="img-preview-box" id="img-preview-box">
         <img id="img-preview" src="<?php
           if (!empty($editProduct['image']) && $editProduct['image'] !== 'default-product.jpg')
-              echo UPLOADS_URL . 'products/' . e($editProduct['image']);
+              echo e(productImageUrl($editProduct['image']));
           else
               echo 'data:image/svg+xml,' . urlencode('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60"><rect fill="#1c1c2e" width="60" height="60" rx="8"/><text x="50%" y="54%" text-anchor="middle" fill="#444" font-size="26" dy=".1em">📦</text></svg>');
         ?>" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--admin-border)">
@@ -419,8 +485,10 @@ include dirname(__DIR__) . '/admin/includes/admin-header.php';
                class="search-input" style="padding:6px 10px;min-width:180px">
         <select name="cat" class="search-input" style="padding:6px 10px">
           <option value="">All Categories</option>
-          <?php foreach ($categories as $cat): ?>
-            <option value="<?= $cat['id'] ?>" <?= $catFilter==$cat['id']?'selected':'' ?>><?= e($cat['name']) ?></option>
+          <?php foreach ($categoryOptions as $opt): ?>
+            <option value="<?= $opt['id'] ?>" <?= $catFilter==$opt['id']?'selected':'' ?>>
+              <?= str_repeat('&nbsp;&nbsp;', (int)$opt['level']) ?><?= $opt['level'] > 0 ? '↳ ' : '' ?><?= e($opt['name']) ?>
+            </option>
           <?php endforeach; ?>
         </select>
         <select name="stock" class="search-input" style="padding:6px 10px">
@@ -482,7 +550,7 @@ include dirname(__DIR__) . '/admin/includes/admin-header.php';
       <?php foreach ($products as $p): ?>
         <?php
         $imgSrc = !empty($p['image']) && $p['image'] !== 'default-product.jpg'
-            ? UPLOADS_URL . 'products/' . e($p['image'])
+            ? e(productImageUrl($p['image']))
             : 'data:image/svg+xml,' . urlencode('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect fill="#1c1c2e" width="44" height="44" rx="8"/><text x="50%" y="54%" text-anchor="middle" fill="#444" font-size="20" dy=".1em">📦</text></svg>');
         ?>
         <tr>
@@ -492,7 +560,13 @@ include dirname(__DIR__) . '/admin/includes/admin-header.php';
             <div style="font-weight:600;font-size:13px"><?= e($p['name']) ?></div>
             <div style="font-size:11px;color:var(--admin-muted)"><?= e($p['sku'] ?? '—') ?> · <?= e($p['brand'] ?? '—') ?></div>
           </td>
-          <td style="font-size:12px"><?= e($p['cat_name']) ?></td>
+          <td style="font-size:12px">
+            <?php if (!empty($p['cat_parent_name'])): ?>
+              <span style="color:var(--admin-muted)"><?= e($p['cat_parent_name']) ?> ›</span> <?= e($p['cat_name']) ?>
+            <?php else: ?>
+              <?= e($p['cat_name']) ?>
+            <?php endif; ?>
+          </td>
           <td>
             <?php if ($p['sale_price']): ?>
               <div style="color:var(--green);font-weight:600;font-size:13px"><?= formatPrice($p['sale_price']) ?></div>

@@ -12,7 +12,7 @@ function ageVerify(){
   localStorage.setItem('age_verified','1');
   const gate = document.getElementById('age-gate');
   if(gate){ gate.style.opacity='0'; setTimeout(()=>gate.style.display='none',300); }
-  fetch('/age-verify.php',{method:'POST'});
+  fetch('/age-verify.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`verified=1&csrf_token=${getCsrf()}`});
 }
 
 /* ── Toast Notifications ── */
@@ -135,17 +135,27 @@ function initSearch(){
         .then(data=>{
           if(!data.length){ drop.style.display='none'; return; }
           drop.innerHTML = data.map(p=>`
-            <a href="/product.php?id=${p.id}" class="search-item">
-              <div class="search-item-em">${p.emoji||'📦'}</div>
+            <a href="/product.php?slug=${encodeURIComponent(p.slug)}" class="search-item">
+              <div class="search-item-em">${escHtml(p.emoji||'📦')}</div>
               <div style="flex:1">
                 <div class="search-item-name">${escHtml(p.name)}</div>
                 <div class="search-item-cat">${escHtml(p.category||'')}</div>
               </div>
               <div class="search-item-price">$${parseFloat(p.price).toFixed(2)}</div>
-            </a>`).join('');
+            </a>`).join('') + `
+            <a href="/shop.php?q=${encodeURIComponent(q)}" class="search-item search-item-viewall">
+              View all results for "${escHtml(q)}" <i class="ti ti-arrow-right" aria-hidden="true"></i>
+            </a>`;
           drop.style.display='block';
         }).catch(()=>{ drop.style.display='none'; });
     }, 250);
+  });
+
+  input.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      const q = this.value.trim();
+      if(q) window.location.href = `/shop.php?q=${encodeURIComponent(q)}`;
+    }
   });
 
   input.addEventListener('blur', ()=>setTimeout(()=>drop.style.display='none', 200));
@@ -210,15 +220,8 @@ function initTabs(){
 }
 
 /* ── Mobile Menu ── */
-function initMobileMenu(){
-  const btn = document.getElementById('mobile-menu-btn');
-  const nav = document.getElementById('mobile-nav');
-  if(!btn||!nav) return;
-  btn.addEventListener('click',()=>{
-    nav.classList.toggle('open');
-    btn.setAttribute('aria-expanded', nav.classList.contains('open'));
-  });
-}
+/* Handled by inline script in header.php (includes icon toggle + aria) */
+function initMobileMenu(){}
 
 /* ── Newsletter ── */
 function subscribeNewsletter(form){
@@ -233,6 +236,7 @@ function subscribeNewsletter(form){
     if(msg){
       msg.textContent = d.message;
       msg.className = 'newsletter-msg ' + (d.success?'text-success':'text-error');
+      msg.style.display = 'inline-block';
     }
     if(d.success){ email.value=''; showToast(d.message,'success'); }
     else showToast(d.message,'error');

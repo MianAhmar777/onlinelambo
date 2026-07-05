@@ -125,11 +125,17 @@ class DB
             try {
                 self::$instance = new PDO($dsn, DB_USER, DB_PASS, $options);
             } catch (PDOException $e) {
+                error_log('DB connection failed: ' . $e->getMessage());
+                // Only the debug flag decides what a visitor sees here — never the
+                // raw exception — so a DB outage can't leak host/schema details.
+                $detail = getenv('ONLINELAMBO_DEBUG') === '1'
+                    ? '<p style="opacity:.8;">' . htmlspecialchars($e->getMessage()) . '</p>'
+                    : '';
                 die(
                     '<div style="background:#1a0a0a;color:#ff6b6b;padding:30px;font-family:Arial,sans-serif;text-align:center;">
                         <h2>⚠️ Database Connection Failed</h2>
-                        <p>Please check your database configuration in <code>includes/config.php</code></p>
-                        <p style="opacity:.8;">' . htmlspecialchars($e->getMessage()) . '</p>
+                        <p>Please try again shortly. If this continues, contact the site administrator.</p>
+                        ' . $detail . '
                     </div>'
                 );
             }
@@ -182,9 +188,12 @@ function e(?string $str): string
     return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
 }
 
+// Strips tags and trims for safe storage; does NOT HTML-encode — every render
+// site already escapes with e() at output time, so encoding here too caused
+// double-encoding (e.g. an apostrophe in a name showing up as "&#039;" on screen).
 function sanitize(?string $str): string
 {
-    return htmlspecialchars(strip_tags(trim((string)$str)), ENT_QUOTES, 'UTF-8');
+    return strip_tags(trim((string)$str));
 }
 
 function slug(string $str): string
@@ -292,6 +301,179 @@ function getCategories(): array
         WHERE is_active = 1
         ORDER BY sort_order ASC, id ASC
     ");
+}
+
+function getTopLevelCategories(): array
+{
+    return DB::fetchAll("
+        SELECT *
+        FROM categories
+        WHERE parent_id IS NULL AND is_active = 1
+        ORDER BY sort_order ASC, id ASC
+    ");
+}
+
+/** Direct active sub-categories of a given category. */
+function getCategoryChildren(int $parentId): array
+{
+    return DB::fetchAll("
+        SELECT *
+        FROM categories
+        WHERE parent_id = ? AND is_active = 1
+        ORDER BY sort_order ASC, id ASC
+    ", [$parentId]);
+}
+
+/**
+ * Full active category tree (top-level categories with nested 'children'),
+ * fetched in a single query instead of one getCategoryChildren() call per
+ * category — used by the site nav, which needs every level at once.
+ */
+function getCategoryNavTree(): array
+{
+    $all = DB::fetchAll("
+        SELECT *
+        FROM categories
+        WHERE is_active = 1
+        ORDER BY sort_order ASC, id ASC
+    ");
+
+    $byParent = [];
+    foreach ($all as $cat) {
+        $byParent[$cat['parent_id'] ?? 0][] = $cat;
+    }
+
+    $build = function (array $nodes) use (&$build, $byParent): array {
+        foreach ($nodes as &$node) {
+            $node['children'] = $build($byParent[$node['id']] ?? []);
+        }
+        return $nodes;
+    };
+
+    return $build($byParent[0] ?? []);
+}
+
+/** All active descendant category IDs (children + grandchildren), not including the category itself. */
+function getCategoryDescendantIds(int $categoryId): array
+{
+    $rows = DB::fetchAll("
+        WITH RECURSIVE descendants AS (
+            SELECT id FROM categories WHERE parent_id = ? AND is_active = 1
+            UNION ALL
+            SELECT c.id FROM categories c
+            INNER JOIN descendants d ON c.parent_id = d.id
+            WHERE c.is_active = 1
+        )
+        SELECT id FROM descendants
+    ", [$categoryId]);
+
+    return array_map(fn($r) => (int)$r['id'], $rows);
+}
+
+/** Ancestor chain from the top-level category down to (and including) the given category. */
+function getCategoryBreadcrumbPath(array $category): array
+{
+    if (empty($category['parent_id'])) {
+        return [$category];
+    }
+
+    $ancestors = DB::fetchAll("
+        WITH RECURSIVE ancestors AS (
+            SELECT * FROM categories WHERE id = ?
+            UNION ALL
+            SELECT c.* FROM categories c
+            INNER JOIN ancestors a ON c.id = a.parent_id
+        )
+        SELECT * FROM ancestors
+    ", [$category['parent_id']]);
+
+    // The recursive CTE returns parent -> ... -> top-level in reverse (child-first) order.
+    return [...array_reverse($ancestors), $category];
+}
+
+/*
+|--------------------------------------------------------------------------
+| Product Sub-Categories (many-to-many)
+|--------------------------------------------------------------------------
+| A product keeps its single primary category on products.category_id.
+| The product_subcategories join table additionally lets a product be
+| tagged under any number of sub-categories (categories with parent_id
+| set), e.g. a vape juice tagged under both "Fruity" and "Menthol".
+*/
+
+/** All active sub-categories (level > 0), grouped under their parent's name — for the admin checkbox list and the shop sidebar filter. */
+function getSubcategoriesGroupedByParent(): array
+{
+    $subcats = DB::fetchAll("
+        SELECT c.*, p.name AS parent_name
+        FROM categories c
+        JOIN categories p ON p.id = c.parent_id
+        WHERE c.is_active = 1 AND p.is_active = 1
+        ORDER BY p.sort_order ASC, p.name ASC, c.sort_order ASC, c.name ASC
+    ");
+
+    $grouped = [];
+    foreach ($subcats as $c) {
+        $grouped[$c['parent_id']]['parent_name'] ??= $c['parent_name'];
+        $grouped[$c['parent_id']]['children'][] = $c;
+    }
+    return $grouped;
+}
+
+/** IDs of every sub-category currently assigned to a product — used to pre-check the admin form. */
+function getProductSubcategoryIds(int $productId): array
+{
+    $rows = DB::fetchAll("SELECT subcategory_id FROM product_subcategories WHERE product_id = ?", [$productId]);
+    return array_map(fn($r) => (int)$r['subcategory_id'], $rows);
+}
+
+/** Full sub-category rows assigned to a product (with parent name) — used to render filter chips on the storefront. */
+function getProductSubcategories(int $productId): array
+{
+    return DB::fetchAll("
+        SELECT c.*, p.name AS parent_name
+        FROM product_subcategories ps
+        JOIN categories c ON c.id = ps.subcategory_id
+        JOIN categories p ON p.id = c.parent_id
+        WHERE ps.product_id = ? AND c.is_active = 1
+        ORDER BY p.sort_order ASC, c.sort_order ASC
+    ", [$productId]);
+}
+
+/**
+ * Replace a product's assigned sub-categories with the given set (add/edit form).
+ * Silently drops any ID that isn't actually a sub-category (level > 0) so a
+ * tampered or stale form submission can't tag a product under a top-level
+ * category or a non-existent ID.
+ */
+function saveProductSubcategories(int $productId, array $subcategoryIds): void
+{
+    $subcategoryIds = array_values(array_unique(array_map('intval', $subcategoryIds)));
+
+    $pdo = DB::connect();
+    $pdo->beginTransaction();
+    try {
+        DB::query("DELETE FROM product_subcategories WHERE product_id = ?", [$productId]);
+
+        if (!empty($subcategoryIds)) {
+            $placeholders = implode(',', array_fill(0, count($subcategoryIds), '?'));
+            $valid = DB::fetchAll(
+                "SELECT id FROM categories WHERE level > 0 AND id IN ($placeholders)",
+                $subcategoryIds
+            );
+            foreach ($valid as $row) {
+                DB::query(
+                    "INSERT INTO product_subcategories (product_id, subcategory_id) VALUES (?, ?)",
+                    [$productId, (int)$row['id']]
+                );
+            }
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 }
 
 /*
@@ -414,5 +596,69 @@ function addToCart(int $productId, int $qty = 1): bool
         ];
     }
 
+    return true;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Wishlist Functions
+|--------------------------------------------------------------------------
+| Persisted per logged-in user (unlike the cart, which is session-only), so
+| a saved product survives across devices/sessions until removed.
+*/
+
+/** IDs of every product the given user has wishlisted — used to render the heart icon's initial state. */
+function getWishlistProductIds(int $userId): array
+{
+    $rows = DB::fetchAll("SELECT product_id FROM wishlist WHERE user_id = ?", [$userId]);
+    return array_map(fn($r) => (int)$r['product_id'], $rows);
+}
+
+/**
+ * Whether a product is on the current visitor's wishlist. Statically caches
+ * the full ID list on first call so rendering many product cards on one
+ * page (shop grid, related products, etc.) costs a single query, not one
+ * per card.
+ */
+function isInWishlist(int $productId): bool
+{
+    static $ids = null;
+    if ($ids === null) {
+        $ids = isLoggedIn() ? getWishlistProductIds((int)$_SESSION['user_id']) : [];
+    }
+    return in_array($productId, $ids, true);
+}
+
+function getWishlistCount(int $userId): int
+{
+    return (int)DB::fetch("SELECT COUNT(*) AS c FROM wishlist WHERE user_id = ?", [$userId])['c'];
+}
+
+/** Full product rows for a user's wishlist, shaped like the shop/homepage product queries so product-card.php can render them as-is. */
+function getWishlistProducts(int $userId): array
+{
+    return DB::fetchAll("
+        SELECT p.*, c.name AS cat_name, c.slug AS cat_slug, rv.avg_rating, rv.review_count
+        FROM wishlist w
+        JOIN products p ON p.id = w.product_id
+        JOIN categories c ON c.id = p.category_id
+        LEFT JOIN (
+            SELECT product_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
+            FROM reviews WHERE is_approved = 1 GROUP BY product_id
+        ) rv ON rv.product_id = p.id
+        WHERE w.user_id = ? AND p.is_active = 1
+        ORDER BY w.created_at DESC
+    ", [$userId]);
+}
+
+/** Adds/removes a product from a user's wishlist. Returns the resulting active state (true = now saved). */
+function toggleWishlist(int $userId, int $productId): bool
+{
+    $exists = DB::fetch("SELECT id FROM wishlist WHERE user_id = ? AND product_id = ?", [$userId, $productId]);
+    if ($exists) {
+        DB::query("DELETE FROM wishlist WHERE id = ?", [$exists['id']]);
+        return false;
+    }
+    DB::query("INSERT INTO wishlist (user_id, product_id) VALUES (?, ?)", [$userId, $productId]);
     return true;
 }
